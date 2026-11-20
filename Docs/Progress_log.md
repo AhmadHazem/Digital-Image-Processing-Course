@@ -46,3 +46,24 @@
 | E1 | stripe + window (sum) | 2 | 2.45 M | 30.27 | 0.7998 |
 
 2. E1 is only +0.02 dB over E-W (within noise). Not yet a clean comparison with E0 (batch 2 = half the training crops); next: MaIR at batch 2 as the control.
+
+## 18/11/2026:
+1. Scored E-W and E1 on the **AID test set (900 images)**, x4, Y channel, seed 10:
+
+| Run | Branches | Batch | Params | PSNR (dB) | SSIM |
+|---|---|---|---|---|---|
+| Bicubic | - | - | - | 28.71 | 0.7313 |
+| E0 | stripe only (MaIR) | 4 | 1.37 M | **30.64** | **0.8030** |
+| E-W | window only | 2 | 1.95 M | 30.57 | 0.8007 |
+| E1 | stripe + window (sum) | 2 | 2.45 M | 30.59 | 0.8013 |
+
+2. Trained MaIR at batch 2 (E0-b2), the fair control for E-W and E1. Results on the **AID val set (60 images)**, all at batch 2:
+
+| Run | Branches | Params | s/iter | PSNR (dB) | SSIM |
+|---|---|---|---|---|---|
+| E0-b2 | stripe only (MaIR) | 1.37 M | 0.21 | **30.28** | **0.8000** |
+| E-W | window only | 1.95 M | 0.66 | 30.25 | 0.7990 |
+| E1 | stripe + window (sum) | 2.45 M | 0.81 | 30.27 | 0.7998 |
+
+3. At the same batch, the window branch does not beat MaIR yet (differences of 0.005-0.03 dB, within noise). Most of E0's earlier lead came from the bigger batch.
+4. Wrote the learned router (per-window weights for the two branches); not trained yet.
