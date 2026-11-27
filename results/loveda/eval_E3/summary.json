@@ -1,0 +1,18 @@
+{
+  "ckpt": "experiments/MaIRWinAlt_co4_w8_roll_S_x4_AID_100ep_b2_seed10/models/net_g_best.pth",
+  "opt": "configs/train_MaIRWinAlt_S_x4_AID_100ep.yml",
+  "scale": 4,
+  "crop_border": 4,
+  "metric": "Y channel (BasicSR calculate_psnr/ssim)",
+  "torch": "2.4.1+cu121",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "test": {
+    "psnr_bicubic": 33.090255740255195,
+    "ssim_bicubic": 0.8433769628567077,
+    "psnr_mair": 35.5051192621707,
+    "ssim_mair": 0.8899544751925265,
+    "psnr_gain": 2.414863521915476,
+    "n_images": 800,
+    "mair_ms_per_image": 252.68350630998611
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "ckpt": "experiments/MaIR_S_x4_AID_100ep_seed10_smw/models/net_g_best.pth",
+  "opt": "configs/train_MaIR_S_x4_AID_100ep.yml",
+  "scale": 4,
+  "crop_border": 4,
+  "metric": "Y channel (BasicSR calculate_psnr/ssim)",
+  "torch": "2.4.1+cu121",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "test": {
+    "psnr_bicubic": 33.090255740255195,
+    "ssim_bicubic": 0.8433769628567077,
+    "psnr_mair": 35.56314622463808,
+    "ssim_mair": 0.8911142569652583,
+    "psnr_gain": 2.472890484382878,
+    "n_images": 800,
+    "mair_ms_per_image": 224.98038321733475
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "ckpt": "experiments/MaIRWin_cobi_w8_roll_shared_router_S_x4_AID_100ep_seed10/models/net_g_best.pth",
+  "opt": "configs/train_MaIRWinRouter_S_x4_AID_100ep.yml",
+  "scale": 4,
+  "crop_border": 4,
+  "metric": "Y channel (BasicSR calculate_psnr/ssim)",
+  "torch": "2.4.1+cu121",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "test": {
+    "psnr_bicubic": 33.090255740255195,
+    "ssim_bicubic": 0.8433769628567077,
+    "psnr_mair": 35.48084517656247,
+    "ssim_mair": 0.889801945865524,
+    "psnr_gain": 2.390589436307233,
+    "n_images": 800,
+    "mair_ms_per_image": 519.3794819712639
+  }
+}
