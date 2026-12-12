@@ -133,3 +133,54 @@
 3. Prepared E5: the alternating-block window model (E3) started from the same DIV2K weights as E4 (each window block starts from its block's pretrained stripe weights), batch 4. Not trained yet; it will be compared with E4.
 4. Made the progress slides (problem, baseline, code, the first two experiments, published AID results, future experiments).
 
+## 3/12/2026:
+1. Scored the alternating-block model (E3) on the **AID test set (900 images)**: 30.59 dB / 0.8014, the same as MaIR at batch 2 (30.60 dB / 0.8015).
+2. Trained the alternating-block window model from the DIV2K weights (E5: E3's network, each window block starting from its block's pretrained stripe weights, batch 4, 75k iterations, seed 10, 11 h 44 min). Results on the **AID test set (900 images)**, x4, Y channel:
+
+| Run | Model | Start | PSNR (dB) | SSIM |
+|---|---|---|---|---|
+| E3 | alternating stripe / window blocks | random, batch 2 | 30.59 | 0.8014 |
+| E4 | MaIR (stripe only) | DIV2K weights | **30.89** | **0.8104** |
+| E5 | alternating stripe / window blocks | DIV2K weights | 30.87 | 0.8098 |
+
+3. The pretrained start helps the window model as much as MaIR (E5 is +0.28 dB over E3), but the window model still does not beat MaIR: E5 - E4 = -0.017 dB, better on only 31% of the images, below the noise of one seed. Before any AID training the converted window model started 0.15 dB behind; training closed most of that gap.
+
+## 10/12/2026:
+1. Test-time self-ensemble on our best model (E4): the model runs on 8 flipped / rotated copies of each test image, each output is turned back, and the 8 are averaged. No training needed. Results on the **AID test set (900 images)**:
+
+| Run | PSNR (dB) | SSIM | Time per image |
+|---|---|---|---|
+| E4 | 30.89 | 0.8104 | 0.33 s |
+| E4 + self-ensemble x8 | **30.94** | **0.8115** | 2.5 s |
+
+   +0.055 dB, better on 98.7% of the images, most on parking lots (+0.12 dB).
+2. **Decision: the window branch is dropped.** Five window variants (window only, stripe + window, router, alternating blocks, alternating blocks from pretrained weights) all ended within 0.03 dB of MaIR, while every change that gave the model more training signal helped clearly (pretrained start +0.25 dB, batch 4 instead of 2 +0.04 dB, self-ensemble +0.055 dB). New goal: raise the AID x4 number above the published models (FreMamba 31.07, RGT 30.91, as reported on their own split). Searched the literature for ideas and listed them in `improvements.md` (bigger pretrained model, a test-time fix for MaIR's global pooling, distillation from a big model, wavelet loss, more training images, scene-conditioned SR, per-image test-time adaptation).
+3. Scored the **full MaIR** (the authors' classic-SR x4 model, 19.6 M parameters, 14x our MaIR-S, trained on DF2K) on AID **without any AID training** (E6-0). **AID test set (900 images)**:
+
+| Run | Params | AID training | PSNR (dB) | SSIM |
+|---|---|---|---|---|
+| E4 | 1.37 M | yes | 30.89 | 0.8104 |
+| E4 + self-ensemble x8 | 1.37 M | yes | 30.94 | 0.8115 |
+| E6-0 full MaIR | 19.6 M | **no** | **30.95** | **0.8119** |
+
+   E6-0 is +0.063 dB over E4 (better on 78% of the images) without seeing AID. It loses only on parking lots (-0.16 dB) and residential areas, the classes where AID training helped the small model most.
+4. The full MaIR did not fit in 6 GB for training. Wrote gradient checkpointing (each block keeps only its input and recomputes its inside during the backward pass; MaIR's own switch for this is broken). It gives exactly the same outputs and gradients as MaIR. Training memory on the 6 GB GPU (64x64 crops, with Adam):
+
+| Batch | Before | With checkpointing |
+|---|---|---|
+| 1 | 5.3 GB (too big) | 0.5 GB, 1.2 s/step |
+| 2 | 10.7 GB (spills into RAM, 55 s/step) | 0.8 GB, 2.5 s/step |
+| 4 | out of memory | 1.4 GB, 4.6 s/step |
+
+5. Started fine-tuning the full MaIR on AID (E6): batch 4, 12,000 iterations (16 epochs; 75k would take ~96 h at 4.6 s/step), learning rate 1e-4 halved at 50/80/90/95% of training, seed 10.
+
+## 11/12/2026:
+1. E6 finished (12,000 iterations, 13 h 38 min). Results on the **AID val set (60 images)**, x4, Y channel, seed 10:
+
+| Run | Model | PSNR (dB) | SSIM |
+|---|---|---|---|
+| E4 | MaIR-S, DIV2K start + AID | 30.56 | 0.8092 |
+| E6-0 | full MaIR, no AID training | 30.64 | 0.8110 |
+| E6 | full MaIR + AID fine-tuning | **30.74** | **0.8146** |
+
+2. AID fine-tuning adds +0.10 dB on val over the full model's starting point, and the val score was still rising at the end (30.67 at 1,500 iterations -> 30.74 at 12,000), so a longer run would likely help. Not scored on the test set yet.
