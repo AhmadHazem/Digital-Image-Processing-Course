@@ -184,3 +184,122 @@
 | E6 | full MaIR + AID fine-tuning | **30.74** | **0.8146** |
 
 2. AID fine-tuning adds +0.10 dB on val over the full model's starting point, and the val score was still rising at the end (30.67 at 1,500 iterations -> 30.74 at 12,000), so a longer run would likely help. Not scored on the test set yet.
+
+## 12/12/2026:
+1. Scored E6 (the full MaIR fine-tuned on AID) on the **AID test set (900 images)**, x4, Y channel, seed 10:
+
+| Run | Model | Parameters | PSNR (dB) | SSIM |
+|---|---|---|---|---|
+| - | Bicubic | - | 28.71 | 0.7313 |
+| E0 | MaIR-S from scratch | 1.37 M | 30.64 | 0.8030 |
+| E4 | MaIR-S, DIV2K start + AID training | 1.37 M | 30.89 | 0.8104 |
+| E4 + SE | E4 + self-ensemble x8 | 1.37 M | 30.94 | 0.8115 |
+| E6-0 | full MaIR, no AID training | 19.59 M | 30.95 | 0.8119 |
+| E6 | full MaIR + AID fine-tuning | 19.59 M | **31.08** | **0.8159** |
+
+2. Paired comparison on the same 900 test images:
+
+| Comparison | PSNR gain (dB) | 95% CI | Images improved |
+|---|---|---|---|
+| E6 vs E6-0 (what AID fine-tuning adds) | +0.13 | [+0.12, +0.14] | 94.2% |
+| E6 vs E4 (bigger model vs MaIR-S) | +0.19 | [+0.18, +0.20] | 98.9% |
+
+3. E6 beats E4 in all 30 classes, most on regular man-made scenes (parking +0.41, bridge +0.36, playground +0.35, stadium +0.35) and least on natural texture (forest +0.04, meadow +0.07). AID fine-tuning helped most on parking (+0.57) and residential areas, exactly where the full model without AID training had lost to E4.
+4. E6 is the new best model (31.08 dB). This is at the level of the best published AID x4 number (FreMamba 31.07), but the published models use their own splits at 640x640, so the comparison is not like-for-like.
+5. Ran self-ensemble x8 on E6 (the model sees the 4 rotations x 2 mirror images of each test image, the 8 outputs are turned back and averaged). Results on the **AID test set (900 images)**:
+
+| Run | Model | PSNR (dB) | SSIM | Time per image |
+|---|---|---|---|---|
+| E4 + SE | MaIR-S, DIV2K start + AID, self-ensemble | 30.94 | 0.8115 | 2.5 s |
+| E6 | full MaIR + AID fine-tuning | 31.08 | 0.8159 | 1.3 s |
+| E6 + SE | full MaIR + AID fine-tuning, self-ensemble | **31.13** | **0.8170** | 10.6 s |
+
+6. The self-ensemble on E6 adds +0.06 dB (95% CI [+0.05, +0.06], 98.4% of images improved), the same as on E4, mostly on man-made scenes (parking +0.12, stadium +0.10) and almost nothing on forest (+0.01). E6 + SE is the best result so far (31.13 dB), slightly above the best published AID x4 number (FreMamba 31.07), which again is on a different split and image size.
+
+## 14/12/2026:
+1. Cross-dataset test of the full MaIR on **LoveDA** (no model was trained on LoveDA): the same 800 tiles of 512x512 as on 27/11 (400 urban, 400 rural), x4, Y channel, seed 10, no self-ensemble:
+
+| Run | Model | LoveDA PSNR (dB) | LoveDA SSIM | Urban | Rural | AID test PSNR |
+|---|---|---|---|---|---|---|
+| - | Bicubic | 33.09 | 0.8434 | 30.58 | 35.60 | 28.71 |
+| E0 | MaIR-S from scratch | 35.56 | 0.8911 | 32.66 | 38.46 | 30.64 |
+| E4 | MaIR-S, DIV2K start + AID training | 35.81 | 0.8960 | 32.96 | 38.67 | 30.89 |
+| E6-0 | full MaIR, no AID training | 35.97 | 0.8990 | 33.16 | 38.77 | 30.95 |
+| E6 | full MaIR + AID fine-tuning | **36.01** | **0.8999** | **33.20** | **38.83** | **31.08** |
+
+2. Paired comparison on the same 800 tiles, next to the same comparison on AID:
+
+| Comparison | Gain on LoveDA (dB) | Tiles improved | Gain on AID (dB) |
+|---|---|---|---|
+| E6 vs E4 (our best model vs MaIR-S) | +0.20 | 98.1% | +0.19 |
+| E6 vs E0 (our best model vs the baseline) | +0.45 | 99.5% | +0.44 |
+| E6-0 vs E4 (bigger model, no AID training) | +0.15 | 92.2% | +0.06 |
+| E6 vs E6-0 (what AID fine-tuning adds) | +0.05 | 78.9% | +0.13 |
+
+3. The gains on AID are not overfitting to AID: E6 keeps the same lead on LoveDA, a dataset it never saw, on urban (+0.24 over E4) and rural tiles (+0.15).
+4. On LoveDA most of the gain comes from the bigger pretrained model, and AID fine-tuning adds only +0.05 dB (at the noise level for one seed). About two thirds of the fine-tuning gain is therefore specific to AID, but it does not hurt on other images.
+5. Tested **local pooling at test time** on E6 (no training, same weights). MaIR weights its 4 scan directions using an average over the whole image: 64x64 in training, 150x150 at test. The test: average over a smaller area around each pixel instead, 64x64 or 96x96:
+
+| Set | Area | PSNR (dB) | Change vs E6 (dB) |
+|---|---|---|---|
+| Val (60 images) | whole image (E6) | 30.7421 | - |
+| Val (60 images) | 64x64 | 30.7419 | -0.0002 |
+| Val (60 images) | 96x96 | 30.7424 | +0.0002 |
+| Test (900 images) | whole image (E6) | 31.0761 | - |
+| Test (900 images) | 64x64 | 31.0766 | +0.0005 |
+
+6. Local pooling gives no gain (the change is about 100 times smaller than the noise level) and is 1.6x slower, so it is not used. The best results stay E6 at 31.08 dB and E6 + self-ensemble at 31.13 dB.
+
+## 16/12/2026:
+1. Trained the full MaIR for 12,000 more iterations (E7), starting from E6, with a lower learning rate (5e-5) and a running average of the weights (EMA: after every step, average = 0.999 x average + 0.001 x weights). Seed 20 instead of 10, so the random training crops are new. The run was interrupted twice by WSL restarts and resumed from the last saved point each time.
+2. Results on the **AID val set (60 images)**, x4, Y channel:
+
+| Iterations after E6 | 0 (E6) | 3,000 | 6,000 | 9,000 | 10,500 (best) | 12,000 |
+|---|---|---|---|---|---|---|
+| PSNR (dB) | 30.7421 | 30.7462 | 30.7498 | 30.7505 | **30.7519** | 30.7513 |
+| SSIM | 0.8146 | 0.8147 | 0.8148 | 0.8149 | **0.8149** | 0.8149 |
+
+3. The longer training adds only +0.01 dB on val (E6 itself had gained +0.10 in its 12,000 iterations), so the model has almost stopped improving; +0.01 is below the noise level. Not scored on the test set yet.
+4. Scored E7 on the **AID test set (900 images)**:
+
+| Run | Model | Weights | Val PSNR | Test PSNR (dB) | Test SSIM |
+|---|---|---|---|---|---|
+| E6 | full MaIR + 12k AID iterations | raw | 30.7421 | 31.0761 | 0.8159 |
+| E7 | full MaIR + 24k AID iterations | raw | 30.7506 | - | - |
+| E7 | full MaIR + 24k AID iterations | averaged (EMA) | **30.7519** | **31.0850** | **0.8162** |
+
+5. E7 beats E6 by +0.009 dB on the same 900 test images (69% of images improved). This is the best single-model number, but the difference is about 6 times smaller than the noise level, so it counts as a tie. The weight averaging adds +0.001 dB on val, also nothing. Conclusion: training longer on the same 3,000 images no longer helps; the best result stays E6 + self-ensemble at 31.13 dB.
+6. Made the milestone-2 slides (19 slides, same look and order as the milestone-1 deck): recap, router and alternating blocks, window results at batch 2, pretrained start, the decision to drop the window branch, self-ensemble, full MaIR + gradient checkpointing, fine-tuning, the steps from bicubic to 31.13 dB, four test images (largest gain per class, plus a forest image as contrast), LoveDA, published results, what did not help, next steps, summary. Speaker notes on every slide.
+7. Fixed the results slides of the milestone-1 deck back to the logged numbers (for example MaIR-S test 30.64 dB / 0.8030).
+
+## 18/12/2026:
+1. Reworked the milestone-2 slides, because they were not well connected:
+   - Two explainer slides before the window results. Learned router: one 8x8 window, the stripe output y_S and window output y_W (D x 8 x 8 each); router = average-pool D x 8 x 8 -> D, linear D -> 2, softmax -> w_s, w_w; mix y = w_s * y_S + w_w * y_W. Alternating blocks: the 24 blocks drawn as squares for MaIR, stripe + window in every block, and alternating stripe / window blocks, with parameter counts.
+   - Checked MaIR's scan in its code (mair_ids_generate) and fixed the drawing: the image is cut into stripes 4 pixels wide (8 in the large MaIR); the scan zigzags row by row down one stripe and up the next; shifted blocks shift the stripes by 2.
+   - One section slide at the start of each of the 7 parts: the part's title, the question it answers, its topics, and the agenda with the current part highlighted.
+   - Merged slides: all window designs + the pretrained start into one table; the four test-image slides into one slide.
+   - Part 4 renamed "Raising the score: a bigger model and a better start". The self-ensemble slide is now a picture: 8 rotated / flipped copies of the input -> the same model on each -> each output turned back -> average pixel by pixel.
+   - Renamed the models on every slide: MaIR-S -> **small MaIR** (24 blocks x 60 channels, 1.37 M parameters, authors' weights trained on DIV2K) and full MaIR -> **large MaIR** (36 blocks x 180 channels, 19.6 M parameters, authors' weights trained on DIV2K + Flickr2K, checked in MaIR's training config). The large MaIR was never trained from random weights.
+   - Replaced the bicubic -> 31.13 dB bar chart with one table of every experiment (below).
+2. Built two interactive explainer pages: the learned router (a toy aerial scene; pick a window and follow the steps with numbers; what each pixel sees in the stripe and window scans; how the router learns from the L1 loss) and alternating blocks (the 24 blocks for the 3 layouts, one block's scan order played on a grid, parameter count per block: 37,296 for the scan part of a stripe block and of a window block alike).
+3. All results on the **AID test set (900 images)**, x4, Y channel, one seed (bicubic 28.71 dB / 0.7313):
+
+| Run | Experiment | Params | Batch | PSNR (dB) | SSIM | vs E0 (dB) |
+|---|---|---|---|---|---|---|
+| E0 | small MaIR, random start (baseline) | 1.37 M | 4 | 30.6410 | 0.8030 | - |
+| E0-b2 | small MaIR, random start | 1.37 M | 2 | 30.5985 | 0.8015 | -0.043 |
+| E-W | window only | 1.95 M | 2 | 30.5684 | 0.8007 | -0.073 |
+| E1 | stripe + window, plain sum | 2.45 M | 2 | 30.5877 | 0.8013 | -0.053 |
+| E2 | stripe + window, learned router | 2.45 M | 2 | 30.5869 | 0.8013 | -0.054 |
+| E3 | alternating stripe / window blocks | 1.37 M | 2 | 30.5904 | 0.8014 | -0.051 |
+| E4-0 | small MaIR, authors' weights, no AID training | 1.37 M | - | 30.6439 | 0.8038 | +0.003 |
+| E4 | small MaIR, authors' weights + AID training | 1.37 M | 4 | 30.8867 | 0.8104 | +0.246 |
+| E5 | alternating blocks, authors' weights + AID training | 1.37 M | 4 | 30.8699 | 0.8098 | +0.229 |
+| SE1 | E4 + self-ensemble | 1.37 M | - | 30.9418 | 0.8115 | +0.301 |
+| E6-0 | large MaIR, authors' weights, no AID training | 19.6 M | - | 30.9495 | 0.8119 | +0.309 |
+| E6 | large MaIR, authors' weights + AID training | 19.6 M | 4 | 31.0761 | 0.8159 | +0.435 |
+| LP1 | E6 + local pooling at test time | 19.6 M | - | 31.0766 | 0.8159 | +0.436 |
+| E7 | E6 trained 12k iterations longer + EMA | 19.6 M | 4 | 31.0850 | 0.8162 | +0.444 |
+| SE2 | E6 + self-ensemble (best) | 19.6 M | - | **31.1327** | **0.8170** | **+0.492** |
+
+4. Batch "-" = no training in that step (same weights, only scored, or a test-time change). Differences under 0.05 dB on one seed are noise: the window branch, local pooling and the longer training gave nothing; the pretrained start, the larger model, fine-tuning and self-ensemble each gave a real gain.
