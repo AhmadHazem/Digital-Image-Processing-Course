@@ -303,3 +303,23 @@
 | SE2 | E6 + self-ensemble (best) | 19.6 M | - | **31.1327** | **0.8170** | **+0.492** |
 
 4. Batch "-" = no training in that step (same weights, only scored, or a test-time change). Differences under 0.05 dB on one seed are noise: the window branch, local pooling and the longer training gave nothing; the pretrained start, the larger model, fine-tuning and self-ensemble each gave a real gain.
+
+## 20/12/2026:
+1. Error analysis of the window branch (debugging our design choice): why do the window models never beat MaIR? Compared small MaIR at batch 2 (reference) with window only, stripe + window (sum) and alternating blocks on the 900 AID test images, same weights as the logged results (PSNR recomputed from the outputs matches the logged numbers exactly). Script scripts/debug_window_errors.py, figures in results/debug_window/, about 34 min on the GPU.
+2. Per class (PSNR of the window model minus MaIR, dB):
+
+| Class | Window only | Stripe + window | Alternating |
+|---|---|---|---|
+| parking | -0.145 | -0.051 | -0.032 |
+| bridge | -0.054 | -0.027 | -0.031 |
+| playground | -0.052 | -0.021 | -0.024 |
+| railwaystation | -0.048 | -0.024 | -0.021 |
+| bareland | -0.047 | -0.030 | -0.012 |
+| forest | -0.021 | +0.002 | -0.009 |
+| desert | -0.016 | +0.007 | -0.006 |
+
+   The losses are on long, regular man-made structure (rows of cars, bridge edges, track lines); natural texture is about 0.
+3. Error maps (squared error per pixel, window model minus MaIR, with the window grid drawn on top): on a parking image the extra error sits on car edges and bay lines; on a bridge image it runs along the whole length of the long kerb and lane edges, crossing many windows. It does not follow the window borders.
+4. Seam test: one 8x8 window on the 150x150 low-resolution map covers 32x32 output pixels. All error maps were folded into one 32x32 tile (the average over every tile of every image). If window borders were the problem, the extra error would pile up at the tile edges. It does not: it is spread almost evenly. Only a weak peak on row 16 (the border of the shifted windows, rows only).
+5. Wrap-around test: the cyclic roll puts the top and bottom (and left and right) image borders in the same window. The top / left 16 rows and columns show no consistent extra error (up for one model, down for another): noise.
+6. Conclusion (hypothesis, not tested yet): the loss is not an implementation artifact (seams, wrap-around). An 8x8 window sees only 32 output pixels, while a row of cars or a bridge edge is much longer, and MaIR's stripes carry information along the whole row. Next: test it directly (does the per-image loss grow with the amount of straight-line structure in the image?).
